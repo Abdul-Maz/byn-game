@@ -201,7 +201,7 @@
   <div class="topbar">
     <div class="brand">
       <span class="mark" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M2 15c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2.4 5-1" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M2 9.5c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2.4 5-1" stroke="#ffcf5c" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <svg width="30" height="30" viewBox="0 0 28 28" fill="none"><rect x="2.5" y="2" width="16" height="22" rx="3.5" fill="#e63946" stroke="#fff" stroke-width="1.8" transform="rotate(-6 10.5 13)"/><text x="10.5" y="18.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="900" fill="#fff" transform="rotate(-6 10.5 13)">?</text><circle cx="18.5" cy="17.5" r="6" fill="rgba(0,194,184,.18)" stroke="#00c2b8" stroke-width="3"/><path d="M23 22l3.2 3.2" stroke="#00c2b8" stroke-width="3.4" stroke-linecap="round"/></svg>
       </span>
       <span>بينا غريب<small>لعبة جماعية للربع</small></span>
     </div>
@@ -213,7 +213,7 @@
 
   <div class="stage">
     <aside class="host-card">
-      <img class="host-img" src="moj-host.jpg" alt="موج، مقدّم اللعبة">
+      <img class="host-img" src="host-avatar.jpg" alt="عبدالله، مقدّم اللعبة">
       <div>
         <p class="host-name">موج</p>
         <p class="host-role">المقدّم… والباقي عليكم</p>
@@ -429,21 +429,92 @@ function show(id){
   $("quitBtn").hidden=(id==="screen-lobby");
   window.scrollTo({top:0,behavior:"smooth"});
 }
-/* الصوت */
-var audioCtx=null;
-function beep(freq,dur,type){
-  if(!state.sound)return;
+/* الصوت — محرك WebAudio مولّد بالكامل، بدون ملفات خارجية */
+var audioCtx=null,audioUnlocked=false,noiseBuf=null;
+function unlockAudio(){
+  if(audioUnlocked)return;
   try{
     if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
     if(audioCtx.state==="suspended")audioCtx.resume();
-    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
-    o.type=type||"sine";o.frequency.value=freq;
-    g.gain.setValueAtTime(.14,audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+(dur||.15));
-    o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+(dur||.15));
+    audioUnlocked=true;
   }catch(e){}
 }
-function jingle(good){var notes=good?[523,659,784,1047]:[392,330,262];notes.forEach(function(n,i){setTimeout(function(){beep(n,.22,"triangle")},i*130)})}
+document.addEventListener("pointerdown",unlockAudio,{passive:true});
+document.addEventListener("keydown",unlockAudio);
+function audioReady(){
+  if(!state.sound||!audioUnlocked)return false;
+  try{
+    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    return true;
+  }catch(e){return false}
+}
+function tone(freq,dur,type,delay,vol,slideTo){
+  if(!audioReady())return;
+  try{
+    var t0=audioCtx.currentTime+(delay||0);
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||"sine";o.frequency.setValueAtTime(freq,t0);
+    if(slideTo)o.frequency.exponentialRampToValueAtTime(Math.max(30,slideTo),t0+(dur||.15));
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.exponentialRampToValueAtTime(vol||.14,t0+.015);
+    g.gain.exponentialRampToValueAtTime(.001,t0+(dur||.15));
+    o.connect(g);g.connect(audioCtx.destination);o.start(t0);o.stop(t0+(dur||.15)+.05);
+  }catch(e){}
+}
+function noiseHit(dur,filterFreq,delay,vol,filterType,slideTo){
+  if(!audioReady())return;
+  try{
+    if(!noiseBuf){
+      noiseBuf=audioCtx.createBuffer(1,audioCtx.sampleRate,audioCtx.sampleRate);
+      var d=noiseBuf.getChannelData(0);
+      for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    }
+    var t0=audioCtx.currentTime+(delay||0);
+    var src=audioCtx.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+    var f=audioCtx.createBiquadFilter();f.type=filterType||"bandpass";f.Q.value=1.1;
+    f.frequency.setValueAtTime(filterFreq||1200,t0);
+    if(slideTo)f.frequency.exponentialRampToValueAtTime(Math.max(60,slideTo),t0+dur);
+    var g=audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.exponentialRampToValueAtTime(vol||.12,t0+.02);
+    g.gain.exponentialRampToValueAtTime(.001,t0+dur);
+    src.connect(f);f.connect(g);g.connect(audioCtx.destination);
+    src.start(t0);src.stop(t0+dur+.05);
+  }catch(e){}
+}
+function beep(freq,dur,type){tone(freq,dur,type,0,.14)}
+var sfx={
+  flip:function(){noiseHit(.22,900,0,.16,"bandpass",2600);tone(520,.18,"triangle",.05,.07,880)},
+  drums:function(){
+    var times=[0,.22,.42,.58,.7,.79,.86,.92,.97,1.01];
+    times.forEach(function(t,i){tone(95,.16,"sine",t,.20,55);noiseHit(.05,3000,t,.05,"highpass")});
+    tone(70,.35,"sine",1.12,.24,45);noiseHit(.18,5000,1.12,.10,"highpass");
+  },
+  reveal:function(){
+    tone(65,.7,"sine",0,.26,40);noiseHit(.5,300,0,.14,"lowpass",90);
+    tone(233,.55,"sawtooth",.08,.07);tone(247,.55,"sawtooth",.08,.07);
+    tone(466,.4,"triangle",.35,.10);
+  },
+  fanfare:function(){
+    [523,659,784,1047].forEach(function(n,i){tone(n,.34,"triangle",i*.13,.16);tone(n/2,.34,"sine",i*.13,.08)});
+    tone(1319,.55,"triangle",.55,.16);tone(1047,.55,"sine",.55,.10);
+    noiseHit(.4,6000,.5,.05,"highpass");
+  },
+  escape:function(){
+    tone(950,.65,"sine",0,.15,260);tone(1425,.65,"triangle",0,.05,390);
+    noiseHit(.55,2400,.05,.08,"bandpass",500);
+    [660,554,440].forEach(function(n,i){tone(n,.2,"triangle",.45+i*.14,.10)});
+  },
+  tick:function(final){
+    if(final){tone(1175,.5,"triangle",0,.20);tone(587,.5,"sine",0,.12);noiseHit(.12,4000,0,.08,"highpass")}
+    else tone(950,.07,"square",0,.07);
+  },
+  join:function(){tone(587,.14,"sine",0,.13,880);tone(880,.2,"triangle",.1,.12)},
+  confirm:function(){tone(784,.12,"triangle",0,.13);tone(1175,.22,"triangle",.09,.13)}
+};
+window.BynSfx=sfx;
+function jingle(good){setTimeout(function(){if(good)sfx.fanfare();else sfx.escape()},650)}
 $("soundBtn").addEventListener("click",function(){
   state.sound=!state.sound;
   this.textContent="الصوت: "+(state.sound?"شغّال":"مكتوم");
@@ -585,11 +656,11 @@ $("revealBtn").addEventListener("click",function(){
     $("secretNote").textContent=state.settings.hint
       ?"ما تعرف الكلمة… بس عندك تلميح عام: «"+state.hint+"». اسمع تلميحاتهم وخمّن، ومشّيها بثقة."
       :"ما تعرف الكلمة ولا عندك تلميح. اسمع تلميحاتهم زين، وقلّدهم بثقة.";
-    beep(196,.3,"sawtooth");
+    sfx.flip();tone(196,.35,"sawtooth",.12,.10,147);
   }else{
     $("secretWord").textContent=state.word;
     $("secretNote").textContent="هذي كلمتكم. قول تلميحًا يثبت إنك تعرفها… بدون ما تفضحها للغريب.";
-    beep(784,.16,"triangle");
+    sfx.flip();
   }
   card.hidden=false;
   $("revealBtn").hidden=true;$("revealNextBtn").hidden=false;
@@ -614,9 +685,9 @@ function startTimer(){
   state.timerId=setInterval(function(){
     if(state.paused)return;
     state.timerLeft--;renderTimer();
-    if(state.timerLeft<=5&&state.timerLeft>0)beep(880,.09);
+    if(state.timerLeft<=10&&state.timerLeft>0)sfx.tick(false);
     if(state.timerLeft<=0){
-      stopTimer();beep(1175,.4,"triangle");
+      stopTimer();sfx.tick(true);
       setMoj("انتهى الوقت! اللي ما قال تلميحه… صار مشتبهًا فيه رسميًا. يلا على التصويت.");
       $("clueWho").textContent="انتهى وقت النقاش";
     }
@@ -669,6 +740,7 @@ $("plusBtn").addEventListener("click",function(){
 $("toVoteBtn").addEventListener("click",function(){stopTimer();startVote(null)});
 /* التصويت */
 function startVote(candidates){
+  sfx.drums();
   state.tieCandidates=candidates;
   state.votes={};state.voterIdx=0;
   $("voteRoundTag").textContent=roundLabel()+(candidates?" — تصويت فاصل":"");
@@ -705,7 +777,7 @@ $("voteStartBtn").addEventListener("click",function(){
 $("voteConfirmBtn").addEventListener("click",function(){
   if(state.ballotSel<0)return;
   state.votes[state.voterIdx]=state.ballotSel;
-  beep(440,.1);state.voterIdx++;
+  sfx.confirm();state.voterIdx++;
   if(state.voterIdx>=state.players.length)tallyVotes();
   else renderVotePass();
 });
@@ -735,10 +807,11 @@ function startGuess(){
     b.addEventListener("click",function(){finishRound(state.stranger,w===state.word)});
     grid.appendChild(b);
   });
-  show("screen-guess");setMoj("caught");beep(784,.15,"triangle");
+  show("screen-guess");setMoj("caught");sfx.reveal();
 }
 /* نتيجة الجولة */
 function finishRound(accused,guessedRight){
+  sfx.reveal();
   var strangerName=state.players[state.stranger];
   var verdict,line,good;
   state.players.forEach(function(n){state.deltas[n]=0});
@@ -883,13 +956,13 @@ async function refresh(force){
   }catch(e){/* انقطاع مؤقت، المحاولة التالية بعد ثانيتين */}
 }
 function enter(code,token){
-  Room.code=code;Room.token=token;Room.hash="";saveSession();showRoom();refresh(true);
+  Room.code=code;Room.token=token;Room.hash="";Room._prev=null;Room._lastLeft=null;saveSession();showRoom();refresh(true);
   clearInterval(Room.poll);Room.poll=setInterval(function(){refresh(false)},2000);
 }
 window.bynLeaveRoom=async function(){
   if(!Room.code)return false;
   try{await rpc("byn_leave",{p_code:Room.code,p_token:Room.token})}catch(e){}
-  clearInterval(Room.poll);Room.code=null;Room.state=null;
+  clearInterval(Room.poll);Room.code=null;Room.state=null;Room._prev=null;Room._lastLeft=null;
   localStorage.removeItem("byn_session");
   return true;
 };
@@ -974,6 +1047,21 @@ function wireHostTools(){
 function render(st){
   var el=$("roomBody"),me=st.me,host=me.is_host;
   var active=st.players.filter(function(p){return p.active});
+  /* أصوات انتقالات الغرفة: تُشغّل مرة واحدة عند تغيّر الحالة فعليًا */
+  var S=window.BynSfx||{};
+  var prev=Room._prev;
+  var verdictKey=st.phase+":"+st.round_no+":"+((st.result&&st.result.verdict)||"");
+  if(prev){
+    if(st.phase==="lobby"&&prev.phase==="lobby"&&active.length>prev.active&&S.join)S.join();
+    if(st.phase==="vote"&&(prev.phase!=="vote"||prev.stage!==st.vote_stage)&&S.drums)S.drums();
+    if(st.phase==="guess"&&prev.phase!=="guess"&&S.reveal)S.reveal();
+    if((st.phase==="result"||st.phase==="final")&&prev.verdictKey!==verdictKey){
+      if(S.reveal)S.reveal();
+      var good=st.result&&st.result.verdict==="caught";
+      setTimeout(function(){if(good){if(S.fanfare)S.fanfare()}else if(S.escape)S.escape()},650);
+    }
+  }
+  Room._prev={phase:st.phase,stage:st.vote_stage,active:active.length,verdictKey:verdictKey};
   if(st.phase==="lobby"){
     var link=inviteLink(st.code);
     el.innerHTML='<span class="round-tag">غرفة '+esc(st.code)+'</span>'+
@@ -1029,7 +1117,7 @@ function render(st){
       (host?'<button class="big-btn" id="toDiscussBtn" type="button">الكل جاهز… نبدأ النقاش</button>'
            :'<p class="hint-text" style="text-align:center">بانتظار المضيف يبدأ النقاش.</p>')+
       '</div>'+hostTools(st,"card");
-    var sc=$("showCardBtn");if(sc)sc.addEventListener("click",function(){Room.cardShown=true;act("byn_card_seen")});
+    var sc=$("showCardBtn");if(sc)sc.addEventListener("click",function(){Room.cardShown=true;if(window.BynSfx)BynSfx.flip();act("byn_card_seen")});
     var td=$("toDiscussBtn");if(td)td.addEventListener("click",function(){act("byn_to_discuss")});
     wireHostTools();return;
   }
@@ -1072,7 +1160,7 @@ function render(st){
       '<h2 class="sec">مين صوّت؟</h2>'+playersList(st,"voted")+
       hostTools(st,"vote");
     document.querySelectorAll("[data-vote]").forEach(function(b){b.addEventListener("click",function(){Room.sel=b.dataset.vote;render(st)})});
-    var cv=$("confirmVoteBtn");if(cv)cv.addEventListener("click",function(){var t=Room.sel;Room.sel=null;act("byn_vote",{p_target:t})});
+    var cv=$("confirmVoteBtn");if(cv)cv.addEventListener("click",function(){var t=Room.sel;Room.sel=null;if(window.BynSfx)BynSfx.confirm();act("byn_vote",{p_target:t})});
     wireHostTools();return;
   }
   if(st.phase==="guess"){
@@ -1085,7 +1173,7 @@ function render(st){
           return '<button type="button" class="vote-card" data-guess="'+esc(w)+'"><span style="font-size:1.35rem">'+esc(w)+'</span></button>'}).join("")+'</div>'
         :'<p class="hint-text" style="text-align:center">بانتظار تخمين الغريب…</p>')+
       hostTools(st,"guess");
-    document.querySelectorAll("[data-guess]").forEach(function(b){b.addEventListener("click",function(){act("byn_guess",{p_word:b.dataset.guess})})});
+    document.querySelectorAll("[data-guess]").forEach(function(b){b.addEventListener("click",function(){if(window.BynSfx)BynSfx.confirm();act("byn_guess",{p_word:b.dataset.guess})})});
     wireHostTools();return;
   }
   if(st.phase==="result"||st.phase==="final"){
@@ -1161,6 +1249,11 @@ function tickTimer(st){
   if(st.paused_left!=null)left=st.paused_left;
   else if(st.discuss_ends_at)left=Math.max(0,Math.round((new Date(st.discuss_ends_at)-Date.now())/1000));
   else left=st.discuss_secs;
+  if(st.paused_left==null&&Room._lastLeft!==left){
+    if(left<=10&&left>0&&window.BynSfx)BynSfx.tick(false);
+    if(left===0&&Room._lastLeft>0&&window.BynSfx)BynSfx.tick(true);
+    Room._lastLeft=left;
+  }
   t.textContent=arNum(Math.floor(left/60))+":"+arNum(String(left%60).padStart(2,"0"));
   t.classList.toggle("urgent",left<=10&&left>0);
   if(f)f.style.width=Math.max(0,Math.min(100,left/st.discuss_secs*100))+"%";
