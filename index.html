@@ -44,7 +44,7 @@
     background:repeating-linear-gradient(45deg,var(--red) 0 14px,var(--gold) 14px 28px,var(--blue2) 28px 42px,#7a1d16 42px 56px);
     opacity:.92;box-shadow:0 -4px 14px rgba(0,0,0,.45)}
   .waves{position:fixed; inset:auto 0 0 0; width:100%; height:180px; pointer-events:none; opacity:.5; z-index:0}
-  .wrap{position:relative; z-index:1; width:100%; max-width:1180px; margin:0 auto; padding:14px 16px 40px}
+  .wrap{position:relative; z-index:1; width:100%; max-width:1240px; margin:0 auto; padding:14px 16px 40px}
   button{font-family:inherit; cursor:pointer}
   button:focus-visible,input:focus-visible{outline:3px solid var(--gold); outline-offset:2px}
   .topbar{position:relative;z-index:3;display:flex;flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:6px 2px 14px}
@@ -54,24 +54,19 @@
   .top-actions{display:flex;gap:8px}
   .ghost-btn{background:rgba(255,246,225,.1);color:var(--cream);border:2px solid rgba(255,201,77,.55);border-radius:999px;padding:8px 16px;font-weight:800}
   .ghost-btn:active{transform:translateY(1px)}
-  .stage{display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px;align-items:start}
-  .host-card{min-width:0;background:var(--panel);border:3px solid var(--gold);border-radius:28px;padding:20px;box-shadow:var(--shadow);position:sticky;top:14px;text-align:center;overflow:hidden}
-  .host-card::before{content:"";position:absolute;inset:0 0 auto 0;height:120px;background:linear-gradient(160deg,#0a3350,var(--blue));border-radius:0 0 50% 50%/0 0 34px 34px}
-  .host-img{position:relative;width:168px;height:168px;object-fit:cover;object-position:top;border-radius:50%;border:6px solid var(--panel);box-shadow:0 12px 28px rgba(0,0,0,.25);background:#fff}
-  .host-name{position:relative;z-index:1;font-family:"Lalezar",cursive;font-size:2rem;line-height:1.1;margin:8px 0 2px}
-  .host-role{position:relative;z-index:1;color:var(--muted);font-weight:700;font-size:.88rem;margin:0 0 14px}
-  .bubble{position:relative;background:var(--bubble);color:#17324f;border:2px solid color-mix(in srgb,var(--gold) 65%, #fff);border-radius:18px;padding:14px 16px;font-weight:800;line-height:1.75;font-size:1.02rem;min-height:76px;display:flex;align-items:center;justify-content:center}
-  .bubble::before{content:"";position:absolute;top:-11px;inset-inline-start:50%;width:18px;height:18px;background:var(--bubble);border-top:2px solid color-mix(in srgb,var(--gold) 65%, #fff);border-inline-start:2px solid color-mix(in srgb,var(--gold) 65%, #fff);transform:translateX(50%) rotate(45deg)}
-  [dir="rtl"] .bubble::before{transform:translateX(-50%) rotate(45deg)}
+  .stage{display:block}
+  .moj-bar{display:flex;align-items:center;gap:10px;background:var(--bubble);color:#17324f;border:2px solid color-mix(in srgb,var(--gold) 65%, #fff);border-radius:16px;padding:10px 14px;margin:6px 0 16px;font-weight:800;line-height:1.65;font-size:.98rem}
+  .moj-bar .moj-tag{flex:none;background:linear-gradient(160deg,var(--blue2),var(--blue));color:#fff;border-radius:999px;padding:3px 12px;font-family:"Lalezar",cursive;font-size:1.05rem;line-height:1.4}
   .bubble.pop{animation:pop .35s ease}
   @keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
-  .mini-scores{margin-top:16px;text-align:start;display:none}
+  .mini-scores{margin:-6px 0 16px;text-align:start;display:none}
   .mini-scores.show{display:block}
-  .mini-scores h3{margin:0 0 8px;font-size:.9rem;color:var(--muted)}
-  .mini-row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-top:1px dashed var(--line);font-weight:700}
-  .mini-row .pts{margin-inline-start:auto;font-weight:900;color:var(--gold-ink)}
+  .mini-scores h3{margin:0 0 6px;font-size:.85rem;color:var(--muted)}
+  #miniRows{display:flex;flex-wrap:wrap;gap:7px}
+  .mini-row{display:flex;align-items:center;gap:7px;padding:5px 12px;background:var(--panel2);border:1.5px solid var(--line);border-radius:999px;font-weight:800;font-size:.92rem}
+  .mini-row .pts{font-weight:900;color:var(--gold-ink)}
   .dot{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid rgba(255,255,255,.7)}
-  .panel{position:relative;min-width:0;background:var(--panel);border:3px solid var(--gold);border-radius:28px;padding:26px;box-shadow:var(--shadow);min-height:560px;overflow:hidden}
+  .panel{position:relative;width:100%;min-width:0;background:var(--panel);border:3px solid var(--gold);border-radius:28px;padding:26px;box-shadow:var(--shadow);min-height:560px;overflow:hidden}
   .panel::before{content:"";position:absolute;inset:0 0 auto 0;height:10px;background:repeating-linear-gradient(45deg,var(--red) 0 12px,var(--gold) 12px 24px,var(--blue2) 24px 36px,#7a1d16 36px 48px)}
   .screen{display:none}
   .screen.active{display:block;animation:fade .3s ease}
@@ -164,16 +159,7 @@
   .rules b{color:var(--red)}
   #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
   @media (max-width:880px){
-    .stage{grid-template-columns:minmax(0,1fr)}
-    .host-card{position:relative;top:auto;display:grid;grid-template-columns:92px 1fr;gap:6px 16px;text-align:start;padding:16px;align-items:center}
-    .host-card::before{height:112px}
-    .host-img{width:92px;height:92px;grid-row:span 3}
-    .host-name{font-size:1.5rem;margin:14px 0 0;color:#fff;text-shadow:0 2px 8px rgba(0,40,90,.45)}
-    .host-role{color:#cdeee9}
-    .host-role{margin:0}
-    .bubble{grid-column:1/-1;min-height:0;margin-top:10px}
-    .bubble::before{display:none}
-    .mini-scores{grid-column:1/-1}
+    .moj-bar{font-size:.92rem;padding:9px 12px}
     .panel{padding:20px 16px;min-height:0}
     .steps{grid-template-columns:1fr}
     .players{grid-template-columns:minmax(0,1fr)}
@@ -212,20 +198,13 @@
   </div>
 
   <div class="stage">
-    <aside class="host-card">
-      <img class="host-img" src="host-avatar.jpg" alt="عبدالله، مقدّم اللعبة">
-      <div>
-        <p class="host-name">موج</p>
-        <p class="host-role">المقدّم… والباقي عليكم</p>
-      </div>
-      <div class="bubble" id="mojLine" aria-live="polite">جهّزوا القهوة والربع، وأنا أجهّز لكم الغريب. واحد منكم بيمشّيها عليكم الليلة.</div>
+
+    <main class="panel">
+      <div class="moj-bar"><span class="moj-tag">موج 🌊</span><span class="bubble" id="mojLine" aria-live="polite">جهّزوا القهوة والربع، وأنا أجهّز لكم الغريب. واحد منكم بيمشّيها عليكم الليلة.</span></div>
       <div class="mini-scores" id="miniScores">
         <h3>النقاط حتى الآن</h3>
         <div id="miniRows"></div>
       </div>
-    </aside>
-
-    <main class="panel">
       <!-- الردهة -->
       <section class="screen active" id="screen-lobby">
         <h1 class="hero-title">بينا غريب</h1>
