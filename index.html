@@ -57,8 +57,6 @@
   a.ghost-btn{text-decoration:none;display:inline-flex;align-items:center}
   .top-actions{flex-wrap:wrap;justify-content:flex-end}
   .stage{display:block}
-  .moj-bar{display:flex;align-items:center;gap:10px;background:var(--bubble);color:#17324f;border:2px solid color-mix(in srgb,var(--gold) 65%, #fff);border-radius:16px;padding:10px 14px;margin:6px 0 16px;font-weight:800;line-height:1.65;font-size:.98rem}
-  .moj-bar .moj-tag{flex:none;background:linear-gradient(160deg,var(--blue2),var(--blue));color:#fff;border-radius:999px;padding:3px 12px;font-family:"Lalezar",cursive;font-size:1.05rem;line-height:1.4}
   .bubble.pop{animation:pop .35s ease}
   @keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
   .mini-scores{margin:-6px 0 16px;text-align:start;display:none}
@@ -161,7 +159,6 @@
   .rules b{color:var(--red)}
   #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
   @media (max-width:880px){
-    .moj-bar{font-size:.92rem;padding:9px 12px}
     .panel{padding:20px 16px;min-height:0}
     .steps{grid-template-columns:1fr}
     .players{grid-template-columns:minmax(0,1fr)}
@@ -203,7 +200,6 @@
   <div class="stage">
 
     <main class="panel">
-      <div class="moj-bar"><span class="moj-tag">موج 🌊</span><span class="bubble" id="mojLine" aria-live="polite">جهّزوا القهوة والربع، وأنا أجهّز لكم الغريب. واحد منكم بيمشّيها عليكم الليلة.</span></div>
       <div class="mini-scores" id="miniScores">
         <h3>النقاط حتى الآن</h3>
         <div id="miniRows"></div>
@@ -400,11 +396,7 @@ function pick(a){return a[Math.floor(Math.random()*a.length)]}
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
 function arNum(n){return String(n).replace(/\d/g,function(d){return "٠١٢٣٤٥٦٧٨٩"[d]})}
 function esc(s){return s.replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function setMoj(keyOrText){
-  var line=MOJ[keyOrText]?pick(MOJ[keyOrText]):keyOrText;
-  var el=$("mojLine"); el.textContent=line;
-  el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
-}
+function setMoj(keyOrText){ /* شريط موج أُزيل — لا عرض */ }
 function show(id){
   document.querySelectorAll(".screen").forEach(function(s){s.classList.remove("active")});
   $(id).classList.add("active");
