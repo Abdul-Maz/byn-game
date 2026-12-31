@@ -485,7 +485,6 @@ function noiseHit(dur,filterFreq,delay,vol,filterType,slideTo){
 }
 function beep(freq,dur,type){tone(freq,dur,type,0,.14)}
 var sfx={
-  flip:function(){noiseHit(.22,900,0,.16,"bandpass",2600);tone(520,.18,"triangle",.05,.07,880)},
   drums:function(){
     var times=[0,.22,.42,.58,.7,.79,.86,.92,.97,1.01];
     times.forEach(function(t,i){tone(95,.16,"sine",t,.20,55);noiseHit(.05,3000,t,.05,"highpass")});
@@ -656,11 +655,9 @@ $("revealBtn").addEventListener("click",function(){
     $("secretNote").textContent=state.settings.hint
       ?"ما تعرف الكلمة… بس عندك تلميح عام: «"+state.hint+"». اسمع تلميحاتهم وخمّن، ومشّيها بثقة."
       :"ما تعرف الكلمة ولا عندك تلميح. اسمع تلميحاتهم زين، وقلّدهم بثقة.";
-    sfx.flip();tone(196,.35,"sawtooth",.12,.10,147);
   }else{
     $("secretWord").textContent=state.word;
     $("secretNote").textContent="هذي كلمتكم. قول تلميحًا يثبت إنك تعرفها… بدون ما تفضحها للغريب.";
-    sfx.flip();
   }
   card.hidden=false;
   $("revealBtn").hidden=true;$("revealNextBtn").hidden=false;
@@ -1117,7 +1114,7 @@ function render(st){
       (host?'<button class="big-btn" id="toDiscussBtn" type="button">الكل جاهز… نبدأ النقاش</button>'
            :'<p class="hint-text" style="text-align:center">بانتظار المضيف يبدأ النقاش.</p>')+
       '</div>'+hostTools(st,"card");
-    var sc=$("showCardBtn");if(sc)sc.addEventListener("click",function(){Room.cardShown=true;if(window.BynSfx)BynSfx.flip();act("byn_card_seen")});
+    var sc=$("showCardBtn");if(sc)sc.addEventListener("click",function(){Room.cardShown=true;act("byn_card_seen")});
     var td=$("toDiscussBtn");if(td)td.addEventListener("click",function(){act("byn_to_discuss")});
     wireHostTools();return;
   }
