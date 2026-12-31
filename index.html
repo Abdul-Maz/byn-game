@@ -395,7 +395,7 @@ var state={
  players:[], scores:{}, settings:{cat:"all",rounds:5,time:90,hint:true},
  round:0, stranger:-1, prevStranger:-1, word:"", hint:"", catName:"", catId:"",
  revealIdx:0, clueOrder:[], clueIdx:0, clueDone:{},
- votes:{}, voterIdx:0, ballotSel:-1, tieCandidates:null, accused:-1, deltas:{},
+ votes:{}, voterIdx:0, ballotSel:-1, tieCandidates:null, accused:-1, deltas:{}, roundFinished:false,
  usedWords:{}, sound:true, timerLeft:0, timerTotal:0, timerId:null, paused:false
 };
 function pick(a){return a[Math.floor(Math.random()*a.length)]}
@@ -599,6 +599,7 @@ function pickWord(){
   state.word=chosen.word;state.hint=chosen.hint;state.catName=chosen.cat.name;state.catId=chosen.cat.id;
 }
 function nextRound(){
+  state.roundFinished=false;
   state.round++;
   pickWord();
   do{state.stranger=Math.floor(Math.random()*state.players.length)}
@@ -753,7 +754,8 @@ $("voteStartBtn").addEventListener("click",function(){
 });
 $("voteConfirmBtn").addEventListener("click",function(){
   if(state.ballotSel<0)return;
-  state.votes[state.voterIdx]=state.ballotSel;
+  this.disabled=true;
+  state.votes[state.voterIdx]=state.ballotSel;state.ballotSel=-1;
   sfx.confirm();state.voterIdx++;
   if(state.voterIdx>=state.players.length)tallyVotes();
   else renderVotePass();
@@ -781,13 +783,18 @@ function startGuess(){
   options.forEach(function(w){
     var b=document.createElement("button");b.type="button";b.className="vote-card";
     b.innerHTML='<span style="font-size:1.35rem">'+esc(w)+'</span>';
-    b.addEventListener("click",function(){finishRound(state.stranger,w===state.word)});
+    b.addEventListener("click",function(){
+      if(state.roundFinished)return;
+      grid.querySelectorAll("button").forEach(function(x){x.disabled=true});
+      finishRound(state.stranger,w===state.word)});
     grid.appendChild(b);
   });
   show("screen-guess");setMoj("caught");sfx.reveal();
 }
 /* نتيجة الجولة */
 function finishRound(accused,guessedRight){
+  if(state.roundFinished)return; /* ضغط مزدوج لا يضاعف النقاط */
+  state.roundFinished=true;
   sfx.reveal();
   var strangerName=state.players[state.stranger];
   var verdict,line,good;
@@ -903,7 +910,7 @@ var CATS=[["all","كل التصنيفات"],["food","أكل وشرب"],["places"
 function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function arNum(n){return String(n).replace(/\d/g,function(d){return "٠١٢٣٤٥٦٧٨٩"[d]})}
 function uid(){return (crypto.randomUUID?crypto.randomUUID():"k"+Date.now()+Math.random().toString(36).slice(2))}
-var Room={code:null,token:null,joinKey:localStorage.getItem("byn_join")||uid(),state:null,poll:null,hash:"",sel:null,cardShown:false,seenRound:0,settings:{cat:"all",rounds:5,secs:90,hint:true}};
+var Room={code:null,token:null,joinKey:localStorage.getItem("byn_join")||uid(),state:null,poll:null,hash:"",sel:null,cardShown:false,seenAttempt:null,busy:false,dead:false,settings:{cat:"all",rounds:5,secs:90,hint:true}};
 localStorage.setItem("byn_join",Room.joinKey);
 async function rpc(fn,args){
   if(!CFG.supabaseUrl||!CFG.supabaseAnonKey)throw new Error("إعدادات Supabase غير موجودة في config.js");
@@ -911,11 +918,44 @@ async function rpc(fn,args){
     headers:{apikey:CFG.supabaseAnonKey,Authorization:"Bearer "+CFG.supabaseAnonKey,"Content-Type":"application/json"},
     body:JSON.stringify(args||{})});
   var data=await r.json().catch(function(){return null});
-  if(!r.ok)throw new Error((data&&(data.message||data.hint))||"صار خطأ، حاول مرة ثانية");
+  if(!r.ok){var err=new Error((data&&(data.message||data.hint))||"صار خطأ، حاول مرة ثانية");
+    err.status=r.status;throw err}
   return data;
 }
-function act(fn,args){return rpc(fn,Object.assign({p_code:Room.code,p_token:Room.token},args||{}))
-  .then(function(){return refresh(true)}).catch(function(e){alert(e.message)})}
+function isDeadSession(e){
+  return !!(e&&/انتهت جلستك|ما عادت موجودة|الغرفة غير موجودة|دخلت من جهاز ثاني/.test(e.message||""));
+}
+function sessionDead(msg){
+  if(Room.dead)return;Room.dead=true;
+  clearInterval(Room.poll);Room.code=null;Room.token=null;Room.state=null;Room.hash="";Room.busy=false;
+  Room.cardShown=false;Room.seenAttempt=null;
+  localStorage.removeItem("byn_session");
+  renderRoomSetup();setMode("room");
+  document.querySelectorAll(".screen").forEach(function(x){x.classList.remove("active")});
+  $("screen-lobby").classList.add("active");
+  $("quitBtn").hidden=true;
+  var err=$("roomErr");if(err)err.textContent=msg||"انتهت جلستك، ارجع للردهة وادخل الغرفة من جديد.";
+  window.scrollTo({top:0});
+}
+function act(fn,args){
+  if(Room.busy||!Room.code)return Promise.resolve(false); /* ضغط مزدوج: طلب واحد بس */
+  Room.busy=true;
+  document.querySelectorAll("#screen-room button").forEach(function(b){b.disabled=true});
+  return rpc(fn,Object.assign({p_code:Room.code,p_token:Room.token},args||{}))
+    .then(function(){return refresh(true)})
+    .catch(function(e){if(isDeadSession(e)){sessionDead(e.message);return}
+      return refresh(true).then(function(){if(!Room.dead)alert(e.message)})})
+    .then(function(){Room.busy=false;
+      /* إن لم تُعد الرسمة (خطأ) نعيد تفعيل الأزرار؛ وإن أُعيدت فهي مفعّلة أصلًا */
+      document.querySelectorAll("#screen-room button").forEach(function(b){
+        if(b.id==="startRoomBtn"&&Room.state){
+          b.disabled=Room.state.players.filter(function(x){return x.active}).length<4;
+        }else if(b.id==="confirmVoteBtn"){b.disabled=!Room.sel}
+        else if(b.id==="clueNextBtn"&&Room.state){
+          b.disabled=Room.state.clue_idx>=(Room.state.clue_order||[]).length;
+        }else b.disabled=false;
+      })});
+}
 function saveSession(){localStorage.setItem("byn_session",JSON.stringify({code:Room.code,token:Room.token}))}
 function showRoom(){
   document.querySelectorAll(".screen").forEach(function(s){s.classList.remove("active")});
@@ -930,16 +970,22 @@ async function refresh(force){
     var h=JSON.stringify(st);
     Room.state=st;
     if(force||h!==Room.hash){Room.hash=h;render(st)}
-  }catch(e){/* انقطاع مؤقت، المحاولة التالية بعد ثانيتين */}
+  }catch(e){
+    if(isDeadSession(e))sessionDead(e.message); /* جلسة ميتة: رسالة وعودة للردهة، لا شاشة فارغة */
+    /* غير ذلك انقطاع مؤقت، المحاولة التالية بعد ثانيتين */
+  }
 }
 function enter(code,token){
-  Room.code=code;Room.token=token;Room.hash="";Room._prev=null;Room._lastLeft=null;saveSession();showRoom();refresh(true);
+  Room.code=code;Room.token=token;Room.hash="";Room._prev=null;Room._lastLeft=null;
+  Room.dead=false;Room.busy=false;Room.cardShown=false;Room.seenAttempt=null;Room.sel=null;
+  saveSession();showRoom();refresh(true);
   clearInterval(Room.poll);Room.poll=setInterval(function(){refresh(false)},2000);
 }
 window.bynLeaveRoom=async function(){
   if(!Room.code)return false;
   try{await rpc("byn_leave",{p_code:Room.code,p_token:Room.token})}catch(e){}
   clearInterval(Room.poll);Room.code=null;Room.state=null;Room._prev=null;Room._lastLeft=null;
+  Room.cardShown=false;Room.seenAttempt=null;Room.busy=false;
   localStorage.removeItem("byn_session");
   return true;
 };
@@ -974,6 +1020,7 @@ function renderRoomSetup(){
   wireSeg("roomHint",function(v){Room.settings.hint=(v==="1")});
   function name(){var n=$("roomName").value.trim();localStorage.setItem("byn_name",n);return n}
   $("createRoomBtn").addEventListener("click",async function(){
+    if(this.disabled)return;
     if(!name()){$("roomErr").textContent="اكتب اسمك أولًا";return}
     this.disabled=true;
     try{
@@ -984,6 +1031,7 @@ function renderRoomSetup(){
     }catch(e){$("roomErr").textContent=e.message;this.disabled=false}
   });
   $("joinRoomBtn").addEventListener("click",async function(){
+    if(this.disabled)return;
     var code=$("joinCode").value.trim().toUpperCase();
     if(!name()){$("roomErr").textContent="اكتب اسمك أولًا";return}
     if(code.length!==4){$("roomErr").textContent="رمز الغرفة ٤ أحرف";return}
@@ -1027,7 +1075,7 @@ function render(st){
   /* أصوات انتقالات الغرفة: تُشغّل مرة واحدة عند تغيّر الحالة فعليًا */
   var S=window.BynSfx||{};
   var prev=Room._prev;
-  var verdictKey=st.phase+":"+st.round_no+":"+((st.result&&st.result.verdict)||"");
+  var verdictKey=st.phase+":"+st.round_no+":"+(st.round_attempt||0)+":"+((st.result&&st.result.verdict)||"");
   if(prev){
     if(st.phase==="lobby"&&prev.phase==="lobby"&&active.length>prev.active&&S.join)S.join();
     if(st.phase==="vote"&&(prev.phase!=="vote"||prev.stage!==st.vote_stage)&&S.drums)S.drums();
@@ -1076,7 +1124,8 @@ function render(st){
     wireHostTools();return;
   }
   if(st.phase==="card"){
-    if(Room.seenRound!==st.round_no){Room.seenRound=st.round_no;Room.cardShown=false}
+    var attempt=(st.round_attempt!=null?st.round_attempt:st.round_no);
+    if(Room.seenAttempt!==attempt){Room.seenAttempt=attempt;Room.cardShown=false}
     var card=st.my_card;
     el.innerHTML=roundTag(st)+'<div class="pass-card">'+
       '<p class="pass-name">'+esc(me.name)+'</p>'+
@@ -1094,7 +1143,7 @@ function render(st){
       (host?'<button class="big-btn" id="toDiscussBtn" type="button">الكل جاهز… نبدأ النقاش</button>'
            :'<p class="hint-text" style="text-align:center">بانتظار المضيف يبدأ النقاش.</p>')+
       '</div>'+hostTools(st,"card");
-    var sc=$("showCardBtn");if(sc)sc.addEventListener("click",function(){Room.cardShown=true;act("byn_card_seen")});
+    var sc=$("showCardBtn");if(sc)sc.addEventListener("click",function(){if(Room.busy)return;Room.cardShown=true;render(st);act("byn_card_seen")});
     var td=$("toDiscussBtn");if(td)td.addEventListener("click",function(){act("byn_to_discuss")});
     wireHostTools();return;
   }
@@ -1137,7 +1186,7 @@ function render(st){
       '<h2 class="sec">مين صوّت؟</h2>'+playersList(st,"voted")+
       hostTools(st,"vote");
     document.querySelectorAll("[data-vote]").forEach(function(b){b.addEventListener("click",function(){Room.sel=b.dataset.vote;render(st)})});
-    var cv=$("confirmVoteBtn");if(cv)cv.addEventListener("click",function(){var t=Room.sel;Room.sel=null;if(window.BynSfx)BynSfx.confirm();act("byn_vote",{p_target:t})});
+    var cv=$("confirmVoteBtn");if(cv)cv.addEventListener("click",function(){if(Room.busy||!Room.sel)return;var t=Room.sel;Room.sel=null;if(window.BynSfx)BynSfx.confirm();act("byn_vote",{p_target:t})});
     wireHostTools();return;
   }
   if(st.phase==="guess"){
@@ -1150,7 +1199,7 @@ function render(st){
           return '<button type="button" class="vote-card" data-guess="'+esc(w)+'"><span style="font-size:1.35rem">'+esc(w)+'</span></button>'}).join("")+'</div>'
         :'<p class="hint-text" style="text-align:center">بانتظار تخمين الغريب…</p>')+
       hostTools(st,"guess");
-    document.querySelectorAll("[data-guess]").forEach(function(b){b.addEventListener("click",function(){if(window.BynSfx)BynSfx.confirm();act("byn_guess",{p_word:b.dataset.guess})})});
+    document.querySelectorAll("[data-guess]").forEach(function(b){b.addEventListener("click",function(){if(Room.busy)return;if(window.BynSfx)BynSfx.confirm();act("byn_guess",{p_word:b.dataset.guess})})});
     wireHostTools();return;
   }
   if(st.phase==="result"||st.phase==="final"){
@@ -1165,11 +1214,12 @@ function render(st){
       line="<b>"+esc(strangerName)+"</b> هو الغريب، وخمّن الكلمة «<b>"+esc(st.word)+"</b>» صح. سرقة نظيفة."}
     else{verdict="كشفتوا الغريب!";good=true;
       line="<b>"+esc(strangerName)+"</b> هو الغريب، وما عرف إن الكلمة «<b>"+esc(st.word)+"</b>». شغل نظيف يا ربع."}
-    var sorted=active.slice().sort(function(a,b){return b.score-a.score});
-    var maxC=Math.max.apply(null,active.map(function(p){return counts[p.id]||0}).concat([1]));
+    var shown=active.length?active:st.players;
+    var sorted=shown.slice().sort(function(a,b){return b.score-a.score});
+    var maxC=Math.max.apply(null,shown.map(function(p){return counts[p.id]||0}).concat([1]));
     var html=roundTag(st)+'<div class="result-hero"><p class="verdict '+(good?"good":"bad")+'">'+verdict+'</p>'+
       '<p class="reveal-line">'+line+'</p></div>'+
-      '<h2 class="sec">كيف صوّتّوا؟</h2><div class="vote-bars">'+active.map(function(p){
+      '<h2 class="sec">كيف صوّتّوا؟</h2><div class="vote-bars">'+shown.map(function(p){
         var c=counts[p.id]||0;
         return '<div class="vote-bar"><span>'+esc(p.name)+(p.id===r.stranger_id?' <span style="color:var(--red)">(الغريب)</span>':'')+'</span>'+
           '<span class="track"><span class="fill" style="display:block;width:'+(c/maxC*100)+'%;background:'+COLORS[pIdx(st,p.id)%COLORS.length]+'"></span></span>'+
@@ -1193,9 +1243,11 @@ function render(st){
         (host?'<button class="big-btn" id="rematchBtn" type="button">العبوا مرة ثانية</button>'
              :'<p class="hint-text" style="text-align:center">بانتظار المضيف…</p>');
     }else{
-      html+=host?'<button class="big-btn" id="nextBtn" type="button">'+
-          (st.round_no>=st.total_rounds?"شوفوا النتيجة النهائية":"الجولة اللي بعدها")+'</button>'
-        :'<p class="hint-text" style="text-align:center">بانتظار المضيف…</p>';
+      var few=active.length<4;
+      html+=(few?'<p class="hint-text" style="text-align:center">نقص العدد عن أربعة، فننهي المباراة ونعلن النتيجة النهائية.</p>':'')+
+        (host?'<button class="big-btn" id="nextBtn" type="button">'+
+          ((st.round_no>=st.total_rounds||few)?"شوفوا النتيجة النهائية":"الجولة اللي بعدها")+'</button>'
+        :'<p class="hint-text" style="text-align:center">بانتظار المضيف…</p>');
     }
     el.innerHTML=html;
     var nb=$("nextBtn");if(nb)nb.addEventListener("click",function(){act("byn_start")});
@@ -1203,6 +1255,7 @@ function render(st){
     return;
   }
   if(st.phase==="restart"){
+    Room.cardShown=false;Room.seenAttempt=null;
     el.innerHTML=roundTag(st)+'<div class="result-hero"><p class="verdict bad">انسحب الغريب!</p>'+
       '<p class="reveal-line">نعيد الجولة بكلمة وغريب جديدين، والنقاط مثل ما هي.</p></div>'+
       (host?'<button class="big-btn" id="restartBtn" type="button">أعد الجولة</button>'
