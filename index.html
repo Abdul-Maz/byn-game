@@ -54,6 +54,8 @@
   .top-actions{display:flex;gap:8px}
   .ghost-btn{background:rgba(255,246,225,.1);color:var(--cream);border:2px solid rgba(255,201,77,.55);border-radius:999px;padding:8px 16px;font-weight:800}
   .ghost-btn:active{transform:translateY(1px)}
+  a.ghost-btn{text-decoration:none;display:inline-flex;align-items:center}
+  .top-actions{flex-wrap:wrap;justify-content:flex-end}
   .stage{display:block}
   .moj-bar{display:flex;align-items:center;gap:10px;background:var(--bubble);color:#17324f;border:2px solid color-mix(in srgb,var(--gold) 65%, #fff);border-radius:16px;padding:10px 14px;margin:6px 0 16px;font-weight:800;line-height:1.65;font-size:.98rem}
   .moj-bar .moj-tag{flex:none;background:linear-gradient(160deg,var(--blue2),var(--blue));color:#fff;border-radius:999px;padding:3px 12px;font-family:"Lalezar",cursive;font-size:1.05rem;line-height:1.4}
@@ -192,6 +194,7 @@
       <span>بينا غريب<small>لعبة جماعية للربع</small></span>
     </div>
     <div class="top-actions">
+      <a class="ghost-btn" href="https://abdul-maz.github.io/kashta-games/" aria-label="العودة لصفحة ألعاب الكشتة">🏠 ألعاب الكشتة</a>
       <button class="ghost-btn" id="soundBtn" type="button">الصوت: شغّال</button>
       <button class="ghost-btn" id="quitBtn" type="button" hidden>خروج</button>
     </div>
