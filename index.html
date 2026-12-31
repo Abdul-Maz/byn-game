@@ -513,7 +513,7 @@ function readPlayers(){
   var inputs=document.querySelectorAll(".player-row input");
   for(var i=0;i<inputs.length;i++){
     var n=inputs[i].value.trim();
-    if(!n)return{err:"فيه لاعب بدون اسم… الغريب ما يحتاج تنكّر زيادة."};
+    if(!n){n="لاعب "+arNum(i+1);inputs[i].value=n;}
     if(seen[n])return{err:"اسم «"+n+"» مكرر. سمّوا كل واحد باسم مختلف عشان ما نتلخبط بالتصويت."};
     seen[n]=1;names.push(n);
   }
