@@ -229,7 +229,7 @@ begin
   if array_length(v_top,1)>1 then perform byn__finish(p_code,null,false); return; end if;
   if v_top[1]=v_room.stranger_id then
     select jsonb_agg(w order by random()) into v_opts from (
-      select word w from byn_words where cat_id=v_room.cat_id and word<>v_room.word order by random() limit 3
+      (select word w from byn_words where cat_id=v_room.cat_id and word<>v_room.word order by random() limit 3)
       union all select v_room.word) s;
     update byn_rooms set phase='guess', accused_id=v_top[1], guess_options=v_opts, updated_at=now() where code=p_code;
   else
